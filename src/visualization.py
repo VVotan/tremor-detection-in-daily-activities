@@ -117,7 +117,7 @@ class VisualizationConfig:
     """Immutable settings shared by all plots."""
 
     style: str = "seaborn-v0_8-whitegrid"
-    figure_size: tuple[float, float] = (11.0, 4.0)
+    figure_size: tuple[float, float] = (4.0, 3.0)
     dpi: int = 160
     font_size: int = 11
     title_size: int = 13
@@ -290,6 +290,8 @@ class Visualizer:
         label: str | None = None,
         y_label: str = "Amplitude",
         x_label: str = "Time [s]",
+        x_limits: tuple[float, float] | None = None,
+        y_limits: tuple[float, float] | None = None,
         color: str | None = None,
         show: bool | None = None,
     ) -> tuple[Figure, Axes]:
@@ -333,6 +335,10 @@ class Visualizer:
                     label=constant_label,
                 )
 
+            if x_limits is not None:
+                axis.set_xlim(*x_limits)
+            if y_limits is not None:
+                axis.set_ylim(*y_limits)
             axis.set_xlabel(x_label)
             axis.set_ylabel(y_label)
             if title:
@@ -341,7 +347,6 @@ class Visualizer:
                 axis.legend(loc="upper right")
             if cls._config.show_grid:
                 axis.grid(True, alpha=cls._config.grid_alpha)
-
         cls._finalize_figure(fig, save_path=title, show=show, owned_figure=owned_figure)
         return fig, axis
 
@@ -356,6 +361,7 @@ class Visualizer:
         title: str | None = None,
         x_label: str = "Time [s]",
         y_label: str = "Amplitude",
+        x_limits: tuple[float, float] | None = None,
         colors: Sequence[str] | None = None,
         show: bool | None = None,
     ) -> tuple[Figure, Axes]:
@@ -389,6 +395,8 @@ class Visualizer:
                     line_kwargs["color"] = colors[index]
                 axis.plot(time, channel, label=labels[index], **line_kwargs)
 
+            if x_limits is not None:
+                axis.set_xlim(*x_limits)
             axis.set_xlabel(x_label)
             axis.set_ylabel(y_label)
             if title:
@@ -838,9 +846,10 @@ class Visualizer:
         """Persist a figure using the shared save settings."""
 
         path = cls.resolve_save_path(save_path)
+        fig.get_axes()[0].set_title(None)
         fig.savefig(
             path,
-            dpi=cls._config.dpi,
+             dpi=cls._config.dpi,
             bbox_inches="tight",
             transparent=cls._config.transparent,
         )
@@ -896,6 +905,8 @@ class Visualizer:
         constant_label: str = None,
         y_label: str = "Amplitude",
         x_label: str = "Time [s]",
+        x_limits: tuple[float, float] | None = None,
+        y_limits: tuple[float, float] | None = None,
         color: str | None = None,
         show: bool | None = None,
     ) -> tuple[Figure, Axes]:
@@ -910,6 +921,8 @@ class Visualizer:
             constant_label=constant_label,
             y_label=y_label,
             x_label=x_label,
+            x_limits=x_limits,
+            y_limits=y_limits,
             color=color,
             show=show,
         )
@@ -1203,6 +1216,7 @@ class Visualizer:
         y_label: str = "Frequency [Hz]",
         colorbar_label: str = "Power",
         frequency_limits: tuple[float, float] | None = None,
+        x_limits: tuple[float, float] | None = None,
         tremor_band: tuple[float, float] | None = None,
         cmap: str | None = None,
         log_scale: bool = True,
@@ -1229,6 +1243,7 @@ class Visualizer:
             y_label=y_label,
             colorbar_label=colorbar_label,
             cmap=cmap,
+            x_limits=x_limits,
             y_limits=frequency_limits,
             band=tremor_band,
             show=show,

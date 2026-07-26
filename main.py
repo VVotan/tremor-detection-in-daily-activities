@@ -64,6 +64,14 @@ class TremorAnalysisPipeline:
         self.imu = str(self.input_config.get("imu", "left_hand"))
         self.axis = str(self.signal_config.get("axis", "mag"))
         self.sampling_rate = float(self.signal_config.get("sampling_rate", 120.0))
+        self.start_time = self.cwt_config.get(
+            "start_time",
+            self.signal_config.get("start_time", None),
+        )
+        self.end_time = self.cwt_config.get(
+            "end_time",
+            self.signal_config.get("end_time", None),
+        )
         self.lowcut = float(self.filter_config.get("lowcut", 2.0))
         self.highcut = float(self.filter_config.get("highcut", 12.0))
         self.filter_order = int(self.filter_config.get("order", 2))
@@ -71,12 +79,25 @@ class TremorAnalysisPipeline:
         self.min_frequency = float(self.cwt_config.get("min_frequency", 2.0))
         self.max_frequency = float(self.cwt_config.get("max_frequency", 6.0))
         self.wavelet = str(self.cwt_config.get("wavelet", "morl"))
-        self.cwt_start_time = self.cwt_config.get("start_time")
-        self.cwt_end_time = self.cwt_config.get("end_time")
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.output_dir = Path(f"{self.output_config.get('directory', 'results')}/{self.input_path.stem}_{timestamp}")
         self.save_figures = bool(self.output_config.get("save_figures", False))
         self.save_videos = bool(self.output_config.get("save_videos", False))
+
+    def _selected_time_window(self, time: np.ndarray) -> tuple[float, float] | None:
+        if self.start_time is None and self.end_time is None:
+            return None
+
+        start = float(time[0]) if self.start_time is None else float(self.start_time)
+        end = float(time[-1]) if self.end_time is None else float(self.end_time)
+
+        start = max(start, float(time[0]))
+        end = min(end, float(time[-1]))
+        if start >= end:
+            raise ValueError("The requested time window does not overlap the signal")
+
+        return start, end
+
     def _to_report_lines(self) -> list[str]:
         lines = []
 
@@ -87,16 +108,17 @@ class TremorAnalysisPipeline:
 
     def plot_single_axis_raw_signal(self, raw_data):
         data = raw_data.values - np.median(raw_data.values)
+        time = np.arange(data.size) / self.sampling_rate
+        x_limits = self._selected_time_window(time)
 
         Visualizer.plot_signal(
             data,
             sampling_rate=self.sampling_rate,
             title="Acceleration (Axis: " + str(self.axis) + ")",
             x_label="Time [s]",
-            y_label="Acceleration [m/s]"
+            y_label="Acceleration [m/s]",
+            x_limits=x_limits,
         )
-
-        time = np.arange(data.size) / self.sampling_rate
 
         if self.save_videos:
             _, _, animation = Visualizer.animate_timeseries(
@@ -107,8 +129,8 @@ class TremorAnalysisPipeline:
                         values=data,
                     ),
                 ],
-                start_time=0,
-                end_time=time[-1],
+                start_time=self.start_time,
+                end_time=self.end_time,
                 save_path="raw_data_timeseries_animation(Axes: " + str(self.axis) + ").mp4",
                 ax=None,
                 title="Acceleration (Axes: " + str(self.axis) + ")",
@@ -149,6 +171,7 @@ class TremorAnalysisPipeline:
             ]
         )
         time = np.arange(sample_count) / self.sampling_rate
+        x_limits = self._selected_time_window(time)
 
         Visualizer.plot_multichannel_signal(
             multichannel_signal,
@@ -158,6 +181,7 @@ class TremorAnalysisPipeline:
             title="Acceleration (Axes: x, y, z)",
             x_label="Time [s]",
             y_label="Acceleration [m/s^2]",
+            x_limits=x_limits,
         )
 
         if self.save_videos:
@@ -180,8 +204,8 @@ class TremorAnalysisPipeline:
                         color="#2ca02c",
                     ),
                 ],
-                start_time=self.cwt_start_time,
-                end_time=self.cwt_end_time,
+                start_time=self.start_time,
+                end_time=self.end_time,
                 save_path="raw_data_timeseries_animation.mp4",
                 ax=None,
                 title="Acceleration (Axes: x, y, z)",
@@ -244,7 +268,8 @@ class TremorAnalysisPipeline:
 
         method = _analysis_method(self.config)
         if method in {"fft", "both"}:
-            fft_freqs, power = start_fft_analysis(preprocessed_data, self.sampling_rate, self.nfft, output_dir=self.output_dir)
+            fft_freqs, power = start_fft_analysis(preprocessed_data, self.sampling_rate, self.nfft, output_dir=self.output_dir,
+            save_videos=self.save_videos)
             results.append(str(fft_freqs))
             results.append(str(power))
         if method in {"cwt", "both"}:
@@ -255,8 +280,8 @@ class TremorAnalysisPipeline:
                 self.max_frequency,
                 self.sampling_rate,
                 output_dir=self.output_dir,
-                start_time=self.cwt_start_time,
-                end_time=self.cwt_end_time,
+                start_time=self.start_time,
+                end_time=self.end_time,
                 animation_duration_sec=20
             )
             results.append(str(coefs))

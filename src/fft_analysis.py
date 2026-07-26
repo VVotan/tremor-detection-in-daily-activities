@@ -15,6 +15,7 @@ def start_fft_analysis(
     nfft,
     output_dir=None,
     animation_duration_sec=8,
+    save_videos=False,
 ):
     signal = np.asarray(data, dtype=float).squeeze()
 
@@ -33,7 +34,7 @@ def start_fft_analysis(
         power, 
         #10*np.log10(power/np.max(power)),
         title="Power spectrum",
-        x_limits=(0, 20),
+        x_limits=(0, 12),
         #y_limits=(0, 2500), #TODO
         y_label="Power spectral density",
     )
@@ -66,27 +67,27 @@ def start_fft_analysis(
         line.set_data(x, y)
         return line,
 
-    ani = FuncAnimation(
-        fig,
-        update,
-        frames=frame_indices,
-        interval=1000 / fps
-    )
+
 
 
     if output_dir is None:
         output_dir = "results"
 
-    animation_dir = output_dir 
-    animation_dir.mkdir(parents=True, exist_ok=True)
-
-    out_path = animation_dir / "fft_power_spectrum.mp4"
-
-    writer = FFMpegWriter(fps=fps, bitrate=1800)
-    ani.save(out_path, writer=writer)
-
+    if save_videos:
+        ani = FuncAnimation(
+            fig,
+            update,
+            frames=frame_indices,
+            interval=1000 / fps
+        )
+        animation_dir = output_dir
+        animation_dir.mkdir(parents=True, exist_ok=True)
+        out_path = animation_dir / "fft_power_spectrum.mp4"
+        writer = FFMpegWriter(fps=fps, bitrate=1800)
+        ani.save(out_path, writer=writer)
+        print(f"[FFT Animation saved] {out_path}")
     plt.close(fig)
 
-    print(f"[FFT Animation saved] {out_path}")
+
 
     return fft_freqs, power
