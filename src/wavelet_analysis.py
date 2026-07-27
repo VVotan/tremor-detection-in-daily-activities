@@ -65,12 +65,11 @@ def start_wavelet_analysis(
         / np.sum(power, axis=0)
     )
 
-    #TODO: Put into export to file metadata.txt
-    #mean_imf = np.mean(f_mean_t)
-    #std_imf = np.std(f_mean_t)
-    #
-    #print(f"Mean IMF: {mean_imf:.2f} Hz")
-    #print(f"Standard deviation: {std_imf:.2f} Hz")
+    mean_imf = np.mean(f_mean_t)
+    std_imf = np.std(f_mean_t)
+
+    print(f"Mean IMF: {mean_imf:.2f} Hz")
+    print(f"Standard deviation: {std_imf:.2f} Hz")
 
     Visualizer.plot_scalogram(
         time=time,

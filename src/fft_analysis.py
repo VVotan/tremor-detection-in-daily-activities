@@ -37,13 +37,13 @@ def start_fft_analysis(
     fft_freqs, power = welch(signal, fs=fs, nperseg=nfft)
 
 
-    #TODO: Put into export to file metadata.txt
-    #mask = (fft_freqs >= 2) & (fft_freqs <= 10)
-    #
-    #peak_idx = np.argmax(power[mask])
-    #peak_frequency = fft_freqs[mask][peak_idx]
-    #
-    #print(f"Peak frequency: {peak_frequency:.2f} Hz")
+
+    mask = (fft_freqs >= 2) & (fft_freqs <= 10)
+
+    peak_idx = np.argmax(power[mask])
+    peak_frequency = fft_freqs[mask][peak_idx]
+
+    print(f"Peak frequency: {peak_frequency:.2f} Hz")
 
     Visualizer.plot_spectrum(
         fft_freqs,
