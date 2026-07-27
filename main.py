@@ -268,8 +268,15 @@ class TremorAnalysisPipeline:
 
         method = _analysis_method(self.config)
         if method in {"fft", "both"}:
-            fft_freqs, power = start_fft_analysis(preprocessed_data, self.sampling_rate, self.nfft, output_dir=self.output_dir,
-            save_videos=self.save_videos)
+            fft_freqs, power = start_fft_analysis(
+                preprocessed_data,
+                self.sampling_rate,
+                self.nfft,
+                output_dir=self.output_dir,
+                save_videos=self.save_videos,
+                start_time=self.start_time,
+                end_time=self.end_time,
+            )
             results.append(str(fft_freqs))
             results.append(str(power))
         if method in {"cwt", "both"}:

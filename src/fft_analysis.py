@@ -1,12 +1,14 @@
 """FFT-based frequency analysis for IMU tremor signals."""
 import numpy as np
-import os
+from pathlib import Path
+
 from scipy.signal import welch
 
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation, FFMpegWriter
 
 from src.visualization import Visualizer
+from src.time_window import select_time_window
 
 
 def start_fft_analysis(
@@ -16,22 +18,36 @@ def start_fft_analysis(
     output_dir=None,
     animation_duration_sec=8,
     save_videos=False,
+    start_time=0.0,
+    end_time=10,
 ):
-    signal = np.asarray(data, dtype=float).squeeze()
+    window = select_time_window(
+        data,
+        sampling_rate,
+        start_time=start_time,
+        end_time=end_time,
+    )
 
-    if signal.ndim != 1:
-        raise ValueError(f"data must be one-dimensional, got shape {signal.shape}")
+    signal = window.signal
     if signal.size < 2:
         raise ValueError("data must contain at least two samples")
 
     nfft = min(int(nfft), signal.size)
+    fs = float(sampling_rate)
+    fft_freqs, power = welch(signal, fs=fs, nperseg=nfft)
 
-    fft_freqs, power = welch(signal, fs=sampling_rate, nperseg=nfft)
 
+    #TODO: Put into export to file metadata.txt
+    #mask = (fft_freqs >= 2) & (fft_freqs <= 10)
+    #
+    #peak_idx = np.argmax(power[mask])
+    #peak_frequency = fft_freqs[mask][peak_idx]
+    #
+    #print(f"Peak frequency: {peak_frequency:.2f} Hz")
 
     Visualizer.plot_spectrum(
-         fft_freqs,
-        power, 
+        fft_freqs,
+        power,
         #10*np.log10(power/np.max(power)),
         title="Power spectrum",
         x_limits=(0, 12),
@@ -67,12 +83,6 @@ def start_fft_analysis(
         line.set_data(x, y)
         return line,
 
-
-
-
-    if output_dir is None:
-        output_dir = "results"
-
     if save_videos:
         ani = FuncAnimation(
             fig,
@@ -80,7 +90,7 @@ def start_fft_analysis(
             frames=frame_indices,
             interval=1000 / fps
         )
-        animation_dir = output_dir
+        animation_dir = Path(output_dir) if output_dir is not None else Path("results")
         animation_dir.mkdir(parents=True, exist_ok=True)
         out_path = animation_dir / "fft_power_spectrum.mp4"
         writer = FFMpegWriter(fps=fps, bitrate=1800)

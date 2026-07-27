@@ -8,6 +8,7 @@ from matplotlib import pyplot as plt
 from matplotlib.animation import FuncAnimation, FFMpegWriter
 
 from src.visualization import Visualizer
+from src.time_window import select_time_window
 
 
 def start_wavelet_analysis(
@@ -27,38 +28,20 @@ def start_wavelet_analysis(
     """
     #temp
 
-    fs = sampling_rate
-    signal = np.asarray(data, dtype=float).reshape(-1)
-    if signal.size == 0:
-        raise ValueError("data must not be empty")
-    if fs <= 0:
-        raise ValueError("sampling_rate must be greater than zero")
+    fs = float(sampling_rate)
     dt = 1 / fs
 
-    time = np.arange(signal.size, dtype=float) / fs
-    if start_time is not None:
-        start_time = float(start_time)
-        if not np.isfinite(start_time):
-            raise ValueError("start_time must be finite")
-    if end_time is not None:
-        end_time = float(end_time)
-        if not np.isfinite(end_time):
-            raise ValueError("end_time must be finite")
-
-    window_start = max(float(start_time), float(time[0])) if start_time is not None else float(time[0])
-    window_end = float(time[-1]) if end_time is None else min(float(end_time), float(time[-1]))
-    if window_start >= window_end:
-        raise ValueError("The requested time window does not overlap the signal")
-
-    start_index = int(np.searchsorted(time, window_start, side="left"))
-    end_index = int(np.searchsorted(time, window_end, side="right"))
-    if start_index >= end_index:
-        raise ValueError("No samples fall within the requested time window")
+    window = select_time_window(
+        data,
+        fs,
+        start_time=start_time,
+        end_time=end_time,
+    )
 
     # Crop once so the plots, animation, and wavelet transform share the same window.
-    signal = signal[start_index:end_index]
-    time = time[start_index:end_index]
-    window_limits = (window_start, window_end)
+    signal = window.signal
+    time = window.time
+    window_limits = window.window_limits
     frequency_axis_limits = (min_frequency, max_frequency)
 
     # compute scales for the desired frequency range
@@ -82,6 +65,12 @@ def start_wavelet_analysis(
         / np.sum(power, axis=0)
     )
 
+    #TODO: Put into export to file metadata.txt
+    #mean_imf = np.mean(f_mean_t)
+    #std_imf = np.std(f_mean_t)
+    #
+    #print(f"Mean IMF: {mean_imf:.2f} Hz")
+    #print(f"Standard deviation: {std_imf:.2f} Hz")
 
     Visualizer.plot_scalogram(
         time=time,
@@ -95,8 +84,8 @@ def start_wavelet_analysis(
 
     Visualizer.plot_time_series(
         signal=f_mean_t,
-        #constant=np.mean(f_mean_t),
-        #constant_label="Overall Mean Frequency [Hz]",
+        constant=np.mean(f_mean_t),
+        constant_label="Overall Mean Frequency [Hz]",
         sampling_rate=sampling_rate,
         time=time,
         x_limits=window_limits,
